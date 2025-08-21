@@ -100,6 +100,21 @@ async function operacaoComTimeout(operacao, timeout = TIMEOUT_LIMITE) {
 // 🔄 Padrão para operações que podem demorar
 async function operacaoSegura(interaction, operacaoRapida, operacaoLenta, opcoes = {}) {
   try {
+    // Verificar se a interação ainda é válida
+    if (interaction.replied || interaction.deferred) {
+      console.log("⚠️ Interação já foi processada");
+      return false;
+    }
+    
+    const agora = Date.now();
+    const criadaEm = interaction.createdTimestamp;
+    const tempoDecorrido = agora - criadaEm;
+    
+    if (tempoDecorrido > 2000) { // 2 segundos
+      console.log(`⚠️ Interação muito antiga (${tempoDecorrido}ms) - pulando`);
+      return false;
+    }
+
     // 1. Resposta rápida ou defer
     const respondeu = await respostaRapida(interaction, {
       content: opcoes.mensagemInicial || "⏳ Processando...",
@@ -120,6 +135,17 @@ async function operacaoSegura(interaction, operacaoRapida, operacaoLenta, opcoes
         console.log("✅ Operação rápida concluída");
       } catch (err) {
         console.error("❌ Erro na operação rápida:", err.message);
+        
+        // Tentar atualizar com erro se possível
+        try {
+          await atualizarResposta(interaction, {
+            content: opcoes.mensagemErro || "❌ Erro interno. Tente novamente.",
+            ephemeral: true
+          });
+        } catch (updateErr) {
+          console.error("❌ Erro ao enviar mensagem de erro:", updateErr.message);
+        }
+        return false;
       }
     }
 
@@ -149,6 +175,12 @@ async function operacaoSegura(interaction, operacaoRapida, operacaoLenta, opcoes
 
   } catch (err) {
     console.error("❌ Erro na operação segura:", err.message);
+    
+    // Não tentar resposta se a interação expirou
+    if (err.code === 10062) {
+      console.log("⚠️ Interação expirou durante operação segura");
+      return false;
+    }
     
     // Tenta resposta de erro
     try {

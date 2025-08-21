@@ -1565,6 +1565,12 @@ client.on(Events.InteractionCreate, async (interaction) => {
   const [acao, userId] = interaction.customId.split("_");
   if (!["aprovar", "reprovar"].includes(acao)) return;
   
+  // Verificar se a interação já foi respondida
+  if (interaction.replied || interaction.deferred) {
+    console.log("⚠️ Interação de botão já foi respondida");
+    return;
+  }
+
   // Verificar se o servidor está autorizado
   if (!isServerAuthorized(interaction.guildId)) {
     const unauthorizedEmbed = new EmbedBuilder()
@@ -1670,39 +1676,35 @@ client.on(Events.InteractionCreate, async (interaction) => {
   }
 
   if (acao === "reprovar") {
-    const modal = new ModalBuilder()
-      .setCustomId(`reprovar_modal_${userId}_${interaction.user.id}`)
-      .setTitle("❌ Reprovar Candidato");
+    try {
+      const modal = new ModalBuilder()
+        .setCustomId(`reprovar_modal_${userId}_${interaction.user.id}`)
+        .setTitle("❌ Reprovar Candidato");
 
-    const motivoInput = new TextInputBuilder()
-      .setCustomId("motivo_reprovacao")
-      .setLabel("📝 Motivo da Reprovação (obrigatório)")
-      .setPlaceholder("Ex: Não atende aos requisitos mínimos, documentação incompleta, etc...")
-      .setStyle(TextInputStyle.Paragraph)
-      .setRequired(true)
-      .setMinLength(10)
-      .setMaxLength(500);
+      const motivoInput = new TextInputBuilder()
+        .setCustomId("motivo_reprovacao")
+        .setLabel("📝 Motivo da Reprovação (obrigatório)")
+        .setPlaceholder("Ex: Não atende aos requisitos mínimos, documentação incompleta, etc...")
+        .setStyle(TextInputStyle.Paragraph)
+        .setRequired(true)
+        .setMinLength(10)
+        .setMaxLength(500);
 
-    modal.addComponents(new ActionRowBuilder().addComponents(motivoInput));
-    await interaction.showModal(modal);
-    console.log(`✅ Modal exibido para ${interaction.user.tag}`);
-  } catch (error) {
-    console.error(`❌ Erro ao exibir modal para ${interaction.user.tag}:`, error);
-    
-    // Tentar resposta de fallback se o modal falhar
-    if (!interaction.replied && !interaction.deferred) {
-      try {
+      modal.addComponents(new ActionRowBuilder().addComponents(motivoInput));
+      await interaction.showModal(modal);
+      console.log(`✅ Modal de reprovação exibido para usuário ${userId}`);
+    } catch (error) {
+      console.error(`❌ Erro ao exibir modal de reprovação:`, error);
+      
+      if (!interaction.replied && !interaction.deferred) {
         const errorEmbed = new EmbedBuilder()
           .setColor(CORES.ERRO)
           .setTitle("❌ Erro Temporário")
-          .setDescription("Ocorreu um erro ao abrir o formulário. Tente novamente em alguns segundos.");
+          .setDescription("Ocorreu um erro ao abrir o formulário de reprovação. Tente novamente.");
         
         await interaction.reply({ embeds: [errorEmbed], flags: 64 });
-      } catch (fallbackError) {
-        console.error("❌ Erro na resposta de fallback:", fallbackError);
       }
     }
-  }
   }
 });
 
