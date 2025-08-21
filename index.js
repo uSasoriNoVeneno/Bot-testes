@@ -1329,6 +1329,12 @@ client.on(Events.InteractionCreate, async (interaction) => {
   
   if (interaction.customId !== "abrir_modal_tag") return;
 
+  // Verificar se a interação já foi respondida ou expirou
+  if (interaction.replied || interaction.deferred) {
+    console.log("⚠️ Interação já foi respondida ou deferida");
+    return;
+  }
+
   const guildId = interaction.guildId;
   
   // Verificar se o servidor está autorizado
@@ -1395,6 +1401,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
     return interaction.reply({ embeds: [warningEmbed], flags: 64 });
   }
 
+  // Responder imediatamente para evitar timeout
+  try {
   const modal = new ModalBuilder()
     .setCustomId("modal_pedir_tag")
     .setTitle("🎯 Solicitação de TAG");
@@ -1677,6 +1685,24 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
     modal.addComponents(new ActionRowBuilder().addComponents(motivoInput));
     await interaction.showModal(modal);
+    console.log(`✅ Modal exibido para ${interaction.user.tag}`);
+  } catch (error) {
+    console.error(`❌ Erro ao exibir modal para ${interaction.user.tag}:`, error);
+    
+    // Tentar resposta de fallback se o modal falhar
+    if (!interaction.replied && !interaction.deferred) {
+      try {
+        const errorEmbed = new EmbedBuilder()
+          .setColor(CORES.ERRO)
+          .setTitle("❌ Erro Temporário")
+          .setDescription("Ocorreu um erro ao abrir o formulário. Tente novamente em alguns segundos.");
+        
+        await interaction.reply({ embeds: [errorEmbed], flags: 64 });
+      } catch (fallbackError) {
+        console.error("❌ Erro na resposta de fallback:", fallbackError);
+      }
+    }
+  }
   }
 });
 
